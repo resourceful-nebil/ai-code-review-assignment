@@ -84,17 +84,30 @@ The most critical tests are #1 (core functionality), #2 (empty list), and #3 (al
 
 ## 1) Code Review Findings
 ### Critical bugs
-- 
+- **Insufficient email validation**: The function only checks if "@" is present in the string, which is way too permissive. Strings like "@", "@.", "user@", "@domain", or even "not@an@email" would all pass validation. This doesn't actually validate email format at all - it's more like checking if the string contains an "@" symbol somewhere.
 
 ### Edge cases & risks
-- 
+- **None values**: If the list contains `None` values, the code will crash with a `TypeError` when trying to check `"@" in None`.
+- **Non-string types**: If the list contains integers, lists, or other non-string types, the `in` operator will raise a `TypeError`.
+- **Empty strings**: An empty string `""` doesn't contain "@", so it's correctly rejected, but strings with only whitespace like `"   "` would also be rejected (which might be fine, but worth noting).
+- **Multiple @ symbols**: Strings like `"user@@domain.com"` or `"@@"` would incorrectly pass validation since the code only checks if "@" exists, not if there's exactly one.
+- **Malformed emails**: Strings like `"@domain.com"` (no local part) or `"user@"` (no domain) would pass, which are clearly invalid.
+- **Empty input list**: The function handles this fine (returns 0), but it's worth testing.
 
 ### Code quality / design issues
-- 
+- **Misleading function name**: The function is called `count_valid_emails` but it doesn't actually validate emails - it just checks for "@" presence. This is misleading and could cause bugs if other code relies on this validation.
+- **No input validation**: Doesn't check if `emails` is actually a list or iterable before trying to iterate.
+- **Too simplistic logic**: Email validation is complex, and while we don't need RFC 5322 compliance, we should at least check for basic structure (one @, local part exists, domain part exists with a dot).
 
 ## 2) Proposed Fixes / Improvements
 ### Summary of changes
-- 
+- Added proper email validation that checks for exactly one "@" symbol, ensures both local and domain parts exist, and verifies the domain contains a dot.
+- Added handling for None and non-string values by skipping them (using isinstance check).
+- Added check for empty/whitespace-only strings.
+- Added early return for empty input list.
+- Added a docstring explaining what constitutes a valid email according to this function's logic.
+
+The validation is still basic (not full RFC compliance), but it's much better than just checking for "@" presence. For production, you might want to use a proper email validation library, but this should catch the obvious invalid cases.
 
 ### Corrected code
 See `correct_task2.py`
@@ -105,20 +118,40 @@ See `correct_task2.py`
 ### Testing Considerations
 If you were to test this function, what areas or scenarios would you focus on, and why?
 
+I'd test these scenarios:
+
+1. **Normal valid emails**: Test with obviously valid emails like "user@example.com" to make sure the basic case works.
+
+2. **Invalid formats that the original would accept**: Test cases like "@domain.com", "user@", "user@@domain.com", "just@a@string" - these should all be rejected now.
+
+3. **None and non-string values**: Test with a list containing None, integers, or other types to ensure the function doesn't crash.
+
+4. **Empty strings and whitespace**: Test with "", "   ", "\t" to see how they're handled.
+
+5. **Edge cases in valid emails**: Test things like "user.name@domain.co.uk", "user+tag@example.com" to see if they pass (they should with the current validation).
+
+6. **Empty input**: Test with an empty list to ensure it returns 0.
+
+7. **Mixed list**: Test with a list containing valid emails, invalid ones, None values, and other types all mixed together.
+
+The most important tests are #2 and #3 since those directly address the bugs - making sure we reject malformed emails and don't crash on bad input types.
+
 ## 3) Explanation Review & Rewrite
 ### AI-generated explanation (original)
 > This function counts the number of valid email addresses in the input list. It safely ignores invalid entries and handles empty input correctly.
 
 ### Issues in original explanation
-- 
+- The explanation says it counts "valid email addresses" but the function doesn't actually validate emails - it just checks for "@" presence. This is misleading.
+- It claims to "safely ignore invalid entries" but it will crash on None or non-string values, so it's not actually safe.
+- While it does handle empty input (returns 0), the explanation doesn't mention what makes an email "valid" according to this function, which is a critical omission.
 
 ### Rewritten explanation
-- 
+> This function attempts to count valid email addresses by checking if each entry contains an "@" symbol. However, the validation is insufficient - it only verifies "@" presence and doesn't validate email structure. The function will raise a TypeError if the input contains None values or non-string types. It correctly returns 0 for empty input lists.
 
 ## 4) Final Judgment
-- Decision: Approve / Request Changes / Reject
-- Justification:
-- Confidence & unknowns:
+- Decision: Request Changes
+- Justification: The function has a misleading name and doesn't actually validate emails properly. It will crash on common edge cases like None values or non-string inputs. The validation logic is too simplistic - just checking for "@" presence isn't enough to determine if something is a valid email. The function needs better validation and error handling before it can be used in production.
+- Confidence & unknowns: Pretty confident about the issues - the "@" only check is clearly insufficient and the None handling is a real bug. I'm less certain about how strict the email validation should be - my fix uses basic structure checks, but depending on requirements, you might want stricter validation or even a proper email validation library. Also not sure if the function should raise exceptions for invalid input types or just skip them silently - I went with skipping them, but that's a design choice.
 
 ---
 
