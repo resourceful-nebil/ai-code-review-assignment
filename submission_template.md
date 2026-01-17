@@ -1,8 +1,8 @@
 # AI Code Review Assignment (Python)
 
 ## Candidate
-- Name:
-- Approximate time spent:
+- Name: Nebiyou Elias Mohammed
+- Approximate time spent: Approximately 75 minutes
 
 ---
 
